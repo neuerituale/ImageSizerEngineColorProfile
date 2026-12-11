@@ -1,0 +1,27 @@
+{
+    "name": "nr/imagesizerenginecolorprofile",
+    "type": "pw-module",
+    "description": "ProcessWire image sizer engine that keeps embedded ICC color profiles and converts CMYK images to sRGB",
+    "keywords": [ "processwire", "module", "image", "icc", "color-profile", "cmyk", "webp", "imagick" ],
+    "homepage": "https://github.com/neuerituale/ImageSizerEngineColorProfile",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Neue Rituale",
+            "email": "code@neuerituale.com",
+            "homepage": "https://neuerituale.com/",
+            "role": "Developer"
+        }
+    ],
+    "minimum-stability": "beta",
+    "require": {
+        "php": ">=7.4",
+        "ext-imagick": "*",
+        "hari/pw-module": "~1.0"
+    },
+    "config": {
+        "allow-plugins": {
+            "hari/pw-module": true
+        }
+    }
+}
