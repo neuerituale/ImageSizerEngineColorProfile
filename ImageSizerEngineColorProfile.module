@@ -87,7 +87,7 @@ class ImageSizerEngineColorProfile extends ImageSizerEngineIMagick {
 	public static function getModuleInfo() {
 		return [
 			'title' => 'IMagick Image Sizer with Color Profiles',
-			'version' => 105,
+			'version' => 106,
 			'summary' => 'Keeps the embedded color profiles of images and converts CMYK images to sRGB.',
 			'author' => 'Neue Rituale',
 			'href' => 'https://github.com/neuerituale/ImageSizerEngineColorProfile',
@@ -100,10 +100,11 @@ class ImageSizerEngineColorProfile extends ImageSizerEngineIMagick {
 
 	public function __construct() {
 		$this->set('rgbMode', self::rgbModeKeep);
-		$this->set('renderingIntent', self::intentRelative);
+		$this->set('renderingIntent', self::intentPerceptual);
 		$this->set('removePngGamma', 1);
+
 		parent::__construct();
-		// The parent sets a quality of 80
+
 		$this->setQuality(90);
 		$this->setSharpening('soft');
 	}

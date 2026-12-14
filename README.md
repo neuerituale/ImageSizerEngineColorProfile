@@ -50,9 +50,9 @@ Or copy the module to `site/modules/ImageSizerEngineColorProfile/`. Then in admi
 
 - **RGB images with a color profile**: keep the profile (default) or convert to sRGB. Keeping it preserves the larger
   color range of Display P3 on modern displays, converting makes the colors independent of the profile.
-- **Conversion to sRGB (rendering intent)**: mainly affects the dark areas of CMYK images. *Perceptual* maps the
-  black of the print profile to the black of the screen, which gives deep blacks and more contrast. *Relative
-  colorimetric* (default) stays closer to how browsers show the original, black remains a dark gray.
+- **Conversion to sRGB (rendering intent)**: mainly affects the dark areas of CMYK images. *Perceptual* (default) maps
+  the black of the print profile to the black of the screen, which gives deep blacks and more contrast. *Relative
+  colorimetric* stays closer to how browsers show the original, black remains a dark gray.
 - **PNG gamma** (enabled by default): do not write a gamma into PNG variations, see above. Disable it to keep the
   behavior of the core engine, e.g. if existing PNG variations should not get lighter when they are created again.
 - **Engine priority**: must be lower than the priority of `ImageSizerEngineIMagick`, otherwise this engine is not used.
@@ -91,7 +91,7 @@ Compared to this module:
 | Enabled                             | only if configured                                     | as soon as the module is installed          |
 | CMYK with profile                   | converted to sRGB                                      | converted to sRGB                           |
 | RGB with profile (e.g. Display P3)  | always converted to sRGB                               | profile is kept, or converted (option)      |
-| Rendering intent                    | perceptual                                             | relative colorimetric or perceptual         |
+| Rendering intent                    | perceptual                                             | perceptual or relative colorimetric         |
 | ImageMagick without LCMS            | not detected, the profile is removed, wrong colors     | detected, the profile is kept, no CMYK WebP |
 | PNG gamma (`gAMA`, `cHRM`)          | is written                                             | is not written (option)                     |
 
