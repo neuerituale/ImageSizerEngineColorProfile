@@ -14,6 +14,7 @@
  * - converts CMYK images to sRGB (WebP does not support CMYK)
  * - keeps the profile of RGB and grayscale images, or converts RGB images to sRGB as well (see $rgbMode)
  * - does not write a gamma into PNG variations whose source has none (it makes the dark areas darker in browsers)
+ * - resizes WebP images, which the core engines do not accept as source (the variations are WebP files as well)
  *
  * The conversion needs ImageMagick with LCMS. Without LCMS all profiles are kept, and no WebP files are created for
  * CMYK images, because their colors would be wrong.
@@ -77,6 +78,14 @@ class ImageSizerEngineColorProfile extends ImageSizerEngineIMagick {
 	protected $skipWebp = false;
 
 	/**
+	 * Quality setting of the engine before the resize of a WebP image
+	 *
+	 * @var int|null
+	 *
+	 */
+	protected $qualityBefore = null;
+
+	/**
 	 * Source file of the current resize
 	 *
 	 * @var string
@@ -87,7 +96,7 @@ class ImageSizerEngineColorProfile extends ImageSizerEngineIMagick {
 	public static function getModuleInfo() {
 		return [
 			'title' => 'IMagick Image Sizer with Color Profiles',
-			'version' => 106,
+			'version' => 107,
 			'summary' => 'Keeps the embedded color profiles of images and converts CMYK images to sRGB.',
 			'author' => 'Neue Rituale',
 			'href' => 'https://github.com/neuerituale/ImageSizerEngineColorProfile',
@@ -172,6 +181,7 @@ class ImageSizerEngineColorProfile extends ImageSizerEngineIMagick {
 		$this->isPrepared = false;
 		$this->keepProfile = '';
 		$this->skipWebp = false;
+		$this->qualityBefore = null;
 		$this->srcFilename = (string) $srcFilename;
 
 		// The core option 'sRGB' (3.0.268+) converts every image with a profile. It would convert images again that
@@ -196,9 +206,11 @@ class ImageSizerEngineColorProfile extends ImageSizerEngineIMagick {
 			} else {
 				unset($this->options['sRGB']);
 			}
+			if($this->qualityBefore !== null) $this->quality = $this->qualityBefore;
 			$this->isResizing = false;
 			$this->keepProfile = '';
 			$this->skipWebp = false;
+			$this->qualityBefore = null;
 			$this->srcFilename = '';
 		}
 	}
@@ -212,10 +224,13 @@ class ImageSizerEngineColorProfile extends ImageSizerEngineIMagick {
 	protected function validSourceImageFormats() {
 		if($this->isResizing && !$this->isPrepared) {
 			$this->isPrepared = true;
+			$this->prepareWebpSource();
 			$this->prepareColors();
 			$this->preparePngGamma();
 		}
-		return parent::validSourceImageFormats();
+		$formats = parent::validSourceImageFormats();
+		if($this->supportsWebpSource()) $formats[] = 'WEBP';
+		return $formats;
 	}
 
 	/**
@@ -248,7 +263,90 @@ class ImageSizerEngineColorProfile extends ImageSizerEngineIMagick {
 	 */
 	public function supported($action = 'imageformat') {
 		if($action === 'webp' && $this->skipWebp) return false;
+		if($action === 'imageformat' && $this->getInspectedImageType() === $this->getWebpImageType()) {
+			return $this->supportsWebpSource();
+		}
 		return parent::supported($action);
+	}
+
+	/**
+	 * Can WebP images be used as source?
+	 *
+	 * @return bool
+	 *
+	 */
+	public function supportsWebpSource() {
+		return $this->getWebpImageType() > 0 && class_exists('\\Imagick') && $this->supportsFormat('WEBP');
+	}
+
+	/**
+	 * PHP image type constant of WebP images, 0 if PHP does not know it
+	 *
+	 * @return int
+	 *
+	 */
+	protected function getWebpImageType() {
+		return defined('IMAGETYPE_WEBP') ? (int) constant('IMAGETYPE_WEBP') : 0;
+	}
+
+	/**
+	 * Image type of the current image as detected by the ImageInspector, 0 if unknown
+	 *
+	 * The property $imageType cannot be used: the core IMagick engine overwrites it with the Imagick image type.
+	 *
+	 * @return int
+	 *
+	 */
+	protected function getInspectedImageType() {
+		$result = $this->getImageInfo(true);
+		return is_array($result) && isset($result['info']['imageType']) ? (int) $result['info']['imageType'] : 0;
+	}
+
+	/**
+	 * Load the image information, accepting WebP images when they can be resized
+	 *
+	 * The core engines throw an exception for image types not in $supportedImageTypes.
+	 *
+	 * @param string $filename
+	 * @param bool $reloadAll
+	 * @throws WireException
+	 *
+	 */
+	protected function loadImageInfo($filename, $reloadAll = false) {
+		if($this->supportsWebpSource()) $this->supportedImageTypes['webp'] = $this->getWebpImageType();
+		parent::loadImageInfo($filename, $reloadAll);
+	}
+
+	/**
+	 * Write the IPTC data back, not possible for WebP images
+	 *
+	 * @param string $filename
+	 * @param bool $includeCustomTags
+	 * @return bool|null
+	 *
+	 */
+	public function writeBackIPTC($filename, $includeCustomTags = false) {
+		if(strtolower(pathinfo((string) $filename, PATHINFO_EXTENSION)) === 'webp') return null;
+		return parent::writeBackIPTC($filename, $includeCustomTags);
+	}
+
+	/**
+	 * Prepare the resize of a WebP image
+	 *
+	 * The variation of a WebP image is a WebP file with the same name as its WebP extra. The core engine writes it
+	 * like any other variation, so no extra must be created: it would replace the variation. The quality of WebP
+	 * variations is the quality of WebP extras ($config->webpOptions), because the quality of the engine is meant
+	 * for JPEG files.
+	 *
+	 */
+	protected function prepareWebpSource() {
+		if(strtoupper($this->im->getImageFormat()) !== 'WEBP') return;
+		$this->skipWebp = true;
+		$this->qualityBefore = $this->quality;
+		$webpOptions = $this->wire()->config->webpOptions;
+		$quality = is_array($webpOptions) && !empty($webpOptions['quality']) ? (int) $webpOptions['quality'] : 0;
+		$this->quality = $quality > 0 ? $quality : $this->webpQuality;
+		$this->im->setOption('webp:method', '6');
 	}
 
 	/**

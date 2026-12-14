@@ -25,11 +25,25 @@ images much smaller: CMYK profiles are often between 0.5 and 2 MB, and they are 
 
 The original images are never changed.
 
+## WebP originals
+
+The core engines do not accept WebP images as source: `$image->size()` fails with "not a supported image type", also
+for the thumbnails in the admin. This engine resizes them if ImageMagick supports WebP
+(`Imagick::queryFormats('WEBP')`). Allow `webp` in the settings of the image field to upload them.
+
+- The variations are WebP files as well (`image.800x450.webp`). They have the same name as their WebP extra, so
+  `$image->webp->url` returns the variation itself and no second file is created.
+- The quality is `$config->webpOptions['quality']` (the quality of WebP extras), or the WebP quality of the image
+  sizer options if it is not set. The quality setting of the engine is meant for JPEG files.
+- Color profiles are handled like those of RGB images. Transparency is kept.
+- The variations of animated WebP images are still images (one frame).
+
 ## Requirements
 
 - ProcessWire 3.0.148+ (tested with 3.0.261)
 - PHP 7.4+ (tested with 8.2 and 8.4)
 - PHP extension `imagick`, core module `ImageSizerEngineIMagick` installed
+- WebP originals: ImageMagick with WebP support
 - Recommended: ImageMagick with LCMS. Tested with ImageMagick 6.9 and 7.1
 
 The module settings show whether your ImageMagick can convert colors. `Imagick::profileImage()` returns `true` even if
