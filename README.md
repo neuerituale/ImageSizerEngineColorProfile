@@ -2,9 +2,10 @@
 
 Image sizer engine for ProcessWire that takes care of embedded ICC color profiles.
 
-The core engine `ImageSizerEngineIMagick` removes color profiles from image variations without converting the colors
-first. Photos in Adobe RGB or Display P3 look dull, CMYK images get visibly wrong colors, e.g. pink lips and greenish
-shadows. With WebP this gets worse, because WebP does not support CMYK at all.
+By default the core engine `ImageSizerEngineIMagick` removes color profiles from image variations without converting
+the colors first. Photos in Adobe RGB or Display P3 look dull, CMYK images get visibly wrong colors, e.g. pink lips and
+greenish shadows. With WebP this gets worse, because WebP does not support CMYK at all. Since ProcessWire 3.0.268 the
+core engine has an optional conversion to sRGB, see [Core option `sRGB`](#core-option-srgb) for the differences.
 
 ## What it does
 
@@ -77,6 +78,25 @@ $image->removeVariations();
 No WebP file is created for CMYK images with a profile. `$image->webp->url` then returns the URL of the JPEG, as long as
 `$config->webpOptions['useSrcUrlOnFail']` is enabled (default). ProcessWire tries to create the missing file again
 whenever the page is rendered, so use a page cache or install ImageMagick with LCMS if you have many CMYK images.
+
+## Core option `sRGB`
+
+Since ProcessWire 3.0.268 the core engine converts images with a color profile to sRGB if
+`$config->imageSizerOptions['sRGB'] = true` is set. Converted CMYK JPEGs are saved correctly as sRGB since the fix for
+[processwire-issues#2391](https://github.com/processwire/processwire-issues/issues/2391) (currently on the dev branch).
+Compared to this module:
+
+|                                     | Core option `sRGB`                                     | This module                                 |
+|-------------------------------------|--------------------------------------------------------|---------------------------------------------|
+| Enabled                             | only if configured                                     | as soon as the module is installed          |
+| CMYK with profile                   | converted to sRGB                                      | converted to sRGB                           |
+| RGB with profile (e.g. Display P3)  | always converted to sRGB                               | profile is kept, or converted (option)      |
+| Rendering intent                    | perceptual                                             | relative colorimetric or perceptual         |
+| ImageMagick without LCMS            | not detected, the profile is removed, wrong colors     | detected, the profile is kept, no CMYK WebP |
+| PNG gamma (`gAMA`, `cHRM`)          | is written                                             | is not written (option)                     |
+
+The module disables the core option during its own resizes, so the colors are not converted twice and the profiles of
+RGB images are kept as configured. The option has no effect while this engine is used.
 
 ## How it works
 
